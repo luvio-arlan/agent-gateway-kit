@@ -9,6 +9,7 @@ import json
 import os
 import sqlite3
 import stat
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -237,13 +238,18 @@ class TestT1EndToEndParity(unittest.TestCase):
             self.assertFalse(rows["Company (Discount Pool)"][2]["usage_script"]["enabled"])
             self.assertEqual(rows["Company (Upstream Fallback)"][1], 0)
 
-            # Verify VS Code preserved KEEP_ME, added CLAUDE_CONFIG_DIR, and disabled login/onboarding prompts
+            # Verify VS Code preserved KEEP_ME, added CLAUDE_CONFIG_DIR, wired L1 wrapper, and disabled prompts
             vsc_data = json.loads(vsc_settings.read_text(encoding="utf-8"))
             env_map = {e["name"]: e["value"] for e in vsc_data["claudeCode.environmentVariables"]}
             self.assertEqual(env_map["KEEP_ME"], "1")
             self.assertEqual(Path(env_map["CLAUDE_CONFIG_DIR"]).resolve(), (home / ".claude-ccswitch").resolve())
+            expected_wrapper = (home / ".claude-ccswitch" / "bin" / "claude-gateway-wrapper.sh").resolve()
+            self.assertEqual(Path(vsc_data["claudeCode.claudeProcessWrapper"]).resolve(), expected_wrapper)
+            self.assertTrue(expected_wrapper.exists())
+            self.assertEqual(stat.S_IMODE(expected_wrapper.stat().st_mode), 0o700)
             self.assertTrue(vsc_data["claudeCode.disableLoginPrompt"])
             self.assertTrue(vsc_data["claudeCode.hideOnboarding"])
+            self.assertEqual(vsc_data["window.restoreWindows"], "all")
 
             # Verify OpenCode uses /v1
             oc_data = json.loads((home / ".config" / "opencode" / "opencode.json").read_text(encoding="utf-8"))
@@ -332,6 +338,85 @@ class TestT2SecurityAndNegativeControls(unittest.TestCase):
             code, out, _ = run_cli(["doctor", "--home", str(home), "--profile", str(profile), "--offline"])
             self.assertEqual(code, 0, out)
             self.assertTrue(json.loads(out)["ok"])
+
+    def test_l1_wrapper_blocks_home_settings_contamination_and_preserves_project(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp).resolve()
+            iso_dir = home / ".claude-ccswitch"
+            project_dir = home / "my-project"
+            project_dir.mkdir(parents=True)
+
+            wrapper = iso_dir / "bin" / "claude-gateway-wrapper.sh"
+            gs.atomic_write_text(wrapper, gs.render_vscode_wrapper(iso_dir), mode=0o700)
+
+            # Fake bundled claude binary printing env + argv as JSON
+            fake_claude = home / "fake-claude.py"
+            fake_claude.write_text(
+                "#!/usr/bin/env python3\n"
+                "import json, os, sys\n"
+                "print(json.dumps({\n"
+                "  'dir': os.environ.get('CLAUDE_CONFIG_DIR'),\n"
+                "  'https_proxy': os.environ.get('HTTPS_PROXY'),\n"
+                "  'all_proxy': os.environ.get('ALL_PROXY'),\n"
+                "  'argv': sys.argv[1:],\n"
+                "}))\n",
+                encoding="utf-8",
+            )
+            os.chmod(fake_claude, 0o755)
+
+            leaked_env = {
+                "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
+                "HOME": str(home),
+                "HTTPS_PROXY": "http://127.0.0.1:17897",
+                "ALL_PROXY": "socks5h://127.0.0.1:17897",
+                "CLAUDE_CONFIG_DIR": str(home / ".claude"),
+            }
+
+            # 1. Invoked from $HOME with = form: strips project,local -> user & clears proxies & keeps spaces
+            p_home = subprocess.run(
+                [
+                    str(wrapper),
+                    str(fake_claude),
+                    "--setting-sources=user,project,local",
+                    "--prompt",
+                    "hello world",
+                ],
+                cwd=str(home),
+                env=leaked_env,
+                capture_output=True,
+                text=True,
+                check=True,
+            )
+            res_home = json.loads(p_home.stdout)
+            self.assertEqual(Path(res_home["dir"]).resolve(), iso_dir.resolve())
+            self.assertIsNone(res_home["https_proxy"])
+            self.assertIsNone(res_home["all_proxy"])
+            self.assertEqual(res_home["argv"], ["--setting-sources=user", "--prompt", "hello world"])
+
+            # 2. Invoked from $HOME with 2-arg form: narrows to 'user'
+            p_home2 = subprocess.run(
+                [str(wrapper), str(fake_claude), "--setting-sources", "user,project,local", "--verbose"],
+                cwd=str(home),
+                env=leaked_env,
+                capture_output=True,
+                text=True,
+                check=True,
+            )
+            self.assertEqual(json.loads(p_home2.stdout)["argv"], ["--setting-sources", "user", "--verbose"])
+
+            # 3. Invoked from real project subdir: keeps user,project,local intact
+            p_proj = subprocess.run(
+                [str(wrapper), str(fake_claude), "--setting-sources=user,project,local", "--prompt", "hi there"],
+                cwd=str(project_dir),
+                env=leaked_env,
+                capture_output=True,
+                text=True,
+                check=True,
+            )
+            res_proj = json.loads(p_proj.stdout)
+            self.assertEqual(Path(res_proj["dir"]).resolve(), iso_dir.resolve())
+            self.assertIsNone(res_proj["https_proxy"])
+            self.assertEqual(res_proj["argv"], ["--setting-sources=user,project,local", "--prompt", "hi there"])
 
     def test_repo_contains_no_private_paths_or_leaked_keys(self) -> None:
         import re

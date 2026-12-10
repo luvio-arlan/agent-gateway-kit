@@ -24,9 +24,15 @@ Gateway / Team Quota Track (ISOLATED)
 - **Subscription guard compatibility (e.g. Claude Shield v5.1.18+)**: Process auditors that exempt non-Anthropic custom `ANTHROPIC_BASE_URL` + API token processes will never kill isolated VS Code gateway sessions, while keeping strict protection on `api.anthropic.com`.
 - **Hard L1 boundary**: `scripts/gateway_setup.py` explicitly rejects `--isolated-claude-dir` if it resolves to `~/.claude`.
 
+### L1 Process Wrapper (`claudeCode.claudeProcessWrapper`)
+Relying solely on users "never opening `$HOME`" is fragile. `gateway_setup.py apply --targets vscode` installs a minimal POSIX wrapper at `<isolated_dir>/bin/claude-gateway-wrapper.sh` and wires it to VS Code's official `claudeCode.claudeProcessWrapper` setting:
+1. Unconditionally exports `CLAUDE_CONFIG_DIR=<isolated_dir>` and unsets any leaked personal proxy env vars (`HTTP_PROXY`, `HTTPS_PROXY`, `ALL_PROXY`, lowercase variants).
+2. When `pwd == $HOME`, rewrites `--setting-sources=user,project,local` → `--setting-sources=user` so `$HOME/.claude/settings.json` can **never** load as a project config—even if `$HOME` is opened and trusted by mistake. Inside real project subfolders, `user,project,local` passes through untouched.
+3. Calls `exec "$BIN" "$@"` in-place so PID and `CLAUDE_CONFIG_DIR` stay intact for subscription guards like Claude Shield v5.1.18+.
+
 ### Known Edge Cases to Avoid
-1. **Never click "Log in to Anthropic"** inside a VS Code Claude Code extension running outside your personal subscription guard; set `"claudeCode.disableLoginPrompt": true` in VS Code `settings.json` (handled automatically by `gateway_setup.py apply --targets vscode`).
-2. **Never open Claude Code directly in `$HOME` (`~`)**: When VS Code opens an empty Welcome window with no folder, Claude Code defaults to `$HOME` and shows *"Trust this folder in Claude Code? /Users/<user>"* every single time—because Claude Code intentionally never persists trust for `$HOME`. Worse, trusting `$HOME` loads `$HOME/.claude/settings.json` as a project-level `.claude/settings.json`, leaking your personal subscription proxy/env into the isolated gateway session. Always open a project subfolder (trust once, remembered permanently).
+1. **Never click "Log in to Anthropic"** inside a VS Code Claude Code extension running outside your personal subscription guard; `apply --targets vscode` automatically sets `"claudeCode.disableLoginPrompt": true` and `"claudeCode.hideOnboarding": true`.
+2. **Avoid running Claude Code in an empty Welcome window (`$HOME`)**: Claude Code never persists trust for `$HOME` (so it re-prompts on every empty window). `apply --targets vscode` sets `"window.restoreWindows": "all"` and the L1 wrapper prevents `$HOME/.claude/settings.json` contamination; still open a project folder (`~/workspace` or a repo) and trust once for zero popups.
 3. Some VS Code Claude Code extension versions occasionally list local history entries from `~/.claude` in the sidebar—that is local file enumeration only (no network request to Anthropic); simply start a new session in VS Code.
 
 ---
