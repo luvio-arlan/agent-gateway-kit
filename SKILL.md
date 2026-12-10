@@ -60,9 +60,11 @@ python3 "<skill-dir>/scripts/gateway_setup.py" apply \
   --profile ~/.config/agent-gateway-kit/profile.json --dry-run
 
 # 2. One-command apply (CC Switch + isolated ~/.claude-ccswitch + VS Code + OpenCode)
+#    Pass --open-workspace <dir> to launch VS Code straight into your workspace (never $HOME)
 python3 "<skill-dir>/scripts/gateway_setup.py" apply \
   --profile ~/.config/agent-gateway-kit/profile.json \
-  --targets ccswitch,vscode,opencode
+  --targets ccswitch,vscode,opencode \
+  --open-workspace ~/workspace
 
 # 3. Verify isolation, DNS/Fake-IP bypass, and live /v1/models connectivity (never prints key)
 python3 "<skill-dir>/scripts/gateway_setup.py" doctor \

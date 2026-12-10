@@ -650,12 +650,31 @@ def render_vscode_wrapper(isolated_dir: Path) -> str:
     )
 
 
+def launch_vscode_workspace(workspace_dir: Path) -> bool:
+    """Open workspace_dir in VS Code via official CLI / macOS open (best-effort)."""
+    workspace_dir.mkdir(parents=True, exist_ok=True)
+    code_cli = shutil.which("code")
+    if code_cli:
+        proc = subprocess.run([code_cli, str(workspace_dir)], capture_output=True, check=False)
+        if proc.returncode == 0:
+            return True
+    if platform.system() == "Darwin" and Path("/Applications/Visual Studio Code.app").exists():
+        proc = subprocess.run(
+            ["open", "-a", "/Applications/Visual Studio Code.app", str(workspace_dir)],
+            capture_output=True,
+            check=False,
+        )
+        return proc.returncode == 0
+    return False
+
+
 def apply_vscode(
     isolated_dir: Path,
     home: Path,
     vscode_settings_override: Optional[str],
     ts: int,
     dry_run: bool,
+    open_workspace: Optional[str] = None,
 ) -> Dict[str, Any]:
     target_iso = assert_isolated_claude_dir(isolated_dir, home)
     wrapper_path = target_iso / "bin" / "claude-gateway-wrapper.sh"
@@ -681,12 +700,21 @@ def apply_vscode(
     data["claudeCode.hideOnboarding"] = True
     data.setdefault("window.restoreWindows", "all")
 
+    workspace_path: Optional[Path] = None
+    workspace_opened = False
+    if open_workspace:
+        workspace_path = expand_under_home(open_workspace, home)
+        if workspace_path == home.resolve():
+            raise ValueError("Refusing to use $HOME as defaultWorkspace; pick a dedicated subfolder (e.g. ~/workspace).")
+
     if not dry_run:
         atomic_write_text(wrapper_path, render_vscode_wrapper(target_iso), mode=0o700)
         backup_file(vsc_path, ts)
         atomic_write_json(vsc_path, data, indent=4)
+        if workspace_path is not None:
+            workspace_opened = launch_vscode_workspace(workspace_path)
 
-    return {
+    result: Dict[str, Any] = {
         "target": "vscode",
         "settingsPath": str(vsc_path),
         "CLAUDE_CONFIG_DIR": str(target_iso),
@@ -694,6 +722,10 @@ def apply_vscode(
         "disableLoginPrompt": True,
         "hideOnboarding": True,
     }
+    if workspace_path is not None:
+        result["defaultWorkspace"] = str(workspace_path)
+        result["workspaceOpened"] = workspace_opened
+    return result
 
 
 def apply_opencode(
@@ -951,7 +983,11 @@ def cmd_apply(args: argparse.Namespace) -> int:
     if "ccswitch" in targets:
         results.append(apply_ccswitch(profile, api_key or "", args.tier, isolated_dir, home, ts, args.dry_run))
     if "vscode" in targets:
-        results.append(apply_vscode(isolated_dir, home, args.vscode_settings, ts, args.dry_run))
+        ws = args.open_workspace or (str(profile.get("defaultWorkspace") or "").strip() or None)
+        # Do not spawn desktop GUI apps during hermetic --home test runs unless explicitly requested
+        if args.home is not None and not args.open_workspace:
+            ws = None
+        results.append(apply_vscode(isolated_dir, home, args.vscode_settings, ts, args.dry_run, open_workspace=ws))
     if "opencode" in targets:
         results.append(apply_opencode(profile, api_key or "", args.tier, home, ts, args.dry_run))
     if "codex" in targets:
@@ -1214,6 +1250,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_apply.add_argument("--tier", choices=["discount", "upstream"], default="discount")
     p_apply.add_argument("--isolated-claude-dir", default=None)
     p_apply.add_argument("--vscode-settings", default=None)
+    p_apply.add_argument("--open-workspace", default=None, help="Open this non-$HOME workspace folder in VS Code after apply")
     p_apply.add_argument("--api-key-env", default=None)
     p_apply.add_argument("--api-key-stdin", action="store_true", help="Read API key from stdin (shell-history safe)")
     p_apply.add_argument("--reuse-existing-key", action="store_true", help="Reuse key already present in isolated/opencode config")

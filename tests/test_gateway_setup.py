@@ -310,6 +310,28 @@ class TestT2SecurityAndNegativeControls(unittest.TestCase):
             self.assertIn("Refusing to write to official Claude directory", err)
             self.assertEqual(official.read_text(encoding="utf-8"), '{"env":{"PROTECTED":"1"}}\n')
 
+    def test_refuses_home_as_default_workspace_negative_control(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            profile = home / "profile.json"
+            profile.write_text((REPO_ROOT / "gateway.example.json").read_text(encoding="utf-8"), encoding="utf-8")
+            code, _, err = run_cli(
+                [
+                    "apply",
+                    "--home",
+                    str(home),
+                    "--profile",
+                    str(profile),
+                    "--targets",
+                    "vscode",
+                    "--open-workspace",
+                    str(home),
+                    "--dry-run",
+                ]
+            )
+            self.assertNotEqual(code, 0)
+            self.assertIn("Refusing to use $HOME as defaultWorkspace", err)
+
     def test_claude_shield_version_gate_negative_and_positive(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             home = Path(tmp)
