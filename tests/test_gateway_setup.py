@@ -237,11 +237,13 @@ class TestT1EndToEndParity(unittest.TestCase):
             self.assertFalse(rows["Company (Discount Pool)"][2]["usage_script"]["enabled"])
             self.assertEqual(rows["Company (Upstream Fallback)"][1], 0)
 
-            # Verify VS Code preserved KEEP_ME and added CLAUDE_CONFIG_DIR
+            # Verify VS Code preserved KEEP_ME, added CLAUDE_CONFIG_DIR, and disabled login/onboarding prompts
             vsc_data = json.loads(vsc_settings.read_text(encoding="utf-8"))
             env_map = {e["name"]: e["value"] for e in vsc_data["claudeCode.environmentVariables"]}
             self.assertEqual(env_map["KEEP_ME"], "1")
             self.assertEqual(Path(env_map["CLAUDE_CONFIG_DIR"]).resolve(), (home / ".claude-ccswitch").resolve())
+            self.assertTrue(vsc_data["claudeCode.disableLoginPrompt"])
+            self.assertTrue(vsc_data["claudeCode.hideOnboarding"])
 
             # Verify OpenCode uses /v1
             oc_data = json.loads((home / ".config" / "opencode" / "opencode.json").read_text(encoding="utf-8"))

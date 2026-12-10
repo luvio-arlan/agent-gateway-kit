@@ -621,6 +621,8 @@ def apply_vscode(
     ]
     filtered.append({"name": "CLAUDE_CONFIG_DIR", "value": str(target_iso)})
     data["claudeCode.environmentVariables"] = filtered
+    data["claudeCode.disableLoginPrompt"] = True
+    data["claudeCode.hideOnboarding"] = True
 
     if not dry_run:
         backup_file(vsc_path, ts)
@@ -630,6 +632,8 @@ def apply_vscode(
         "target": "vscode",
         "settingsPath": str(vsc_path),
         "CLAUDE_CONFIG_DIR": str(target_iso),
+        "disableLoginPrompt": True,
+        "hideOnboarding": True,
     }
 
 

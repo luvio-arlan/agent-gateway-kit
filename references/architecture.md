@@ -25,8 +25,9 @@ Gateway / Team Quota Track (ISOLATED)
 - **Hard L1 boundary**: `scripts/gateway_setup.py` explicitly rejects `--isolated-claude-dir` if it resolves to `~/.claude`.
 
 ### Known Edge Cases to Avoid
-1. **Never click "Log in to Anthropic"** inside a VS Code Claude Code extension running outside your personal subscription guard.
-2. Some VS Code Claude Code extension versions occasionally list local history entries from `~/.claude` in the sidebar—that is local file enumeration only (no network request to Anthropic); simply start a new session in VS Code.
+1. **Never click "Log in to Anthropic"** inside a VS Code Claude Code extension running outside your personal subscription guard; set `"claudeCode.disableLoginPrompt": true` in VS Code `settings.json` (handled automatically by `gateway_setup.py apply --targets vscode`).
+2. **Never open Claude Code directly in `$HOME` (`~`)**: When VS Code opens an empty Welcome window with no folder, Claude Code defaults to `$HOME` and shows *"Trust this folder in Claude Code? /Users/<user>"* every single time—because Claude Code intentionally never persists trust for `$HOME`. Worse, trusting `$HOME` loads `$HOME/.claude/settings.json` as a project-level `.claude/settings.json`, leaking your personal subscription proxy/env into the isolated gateway session. Always open a project subfolder (trust once, remembered permanently).
+3. Some VS Code Claude Code extension versions occasionally list local history entries from `~/.claude` in the sidebar—that is local file enumeration only (no network request to Anthropic); simply start a new session in VS Code.
 
 ---
 

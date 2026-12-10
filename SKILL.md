@@ -33,7 +33,8 @@ metadata:
    | Codex / OpenAI SDK / `/models` | OpenAI Responses / Chat | `<gateway>/openai/v1` (**with** `/v1`) |
 2. **Physical Directory Isolation (Zero Subscription Collision)**
    - **Never mutate `~/.claude/`**—reserve it exclusively for official Claude Desktop / personal subscription guards (e.g., Claude Shield).
-   - Point **CC Switch** (`claudeConfigDir`) and **VS Code Claude Code** (`claudeCode.environmentVariables` → `CLAUDE_CONFIG_DIR`) to a dedicated directory (default `~/.claude-ccswitch`).
+   - Point **CC Switch** (`claudeConfigDir`) and **VS Code Claude Code** (`claudeCode.environmentVariables` → `CLAUDE_CONFIG_DIR`) to a dedicated directory (default `~/.claude-ccswitch`), and set `"claudeCode.disableLoginPrompt": true` + `"claudeCode.hideOnboarding": true` in VS Code so it never prompts for personal Anthropic sign-in.
+   - **Never run VS Code Claude Code in `$HOME` (`~`)**: Always open a project folder (e.g., `~/workspace` or a Git repo). Claude Code refuses to remember trust for `$HOME` (re-prompting on every window), and trusting `$HOME` would also load `$HOME/.claude/settings.json` as a project-level config—polluting the isolated gateway session with personal subscription settings.
    - Enable `enableClaudePluginIntegration: true` in CC Switch (and write `{"hasCompletedOnboarding": true}` in the isolated dir) so gateway sessions never prompt for personal Anthropic login.
    - Disable unsupported `/user/balance` `usage_script` queries (`disableBalanceQuery: true`) to avoid false `HTTP 403 Forbidden` badge errors in CC Switch; if Claude Shield is installed, ensure `claude-shield-core >= v5.1.18` (checked automatically by `doctor`).
    - For isolated terminal runs, prefix with `CLAUDE_CONFIG_DIR=~/.claude-ccswitch claude`.
