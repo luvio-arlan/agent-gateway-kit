@@ -115,7 +115,7 @@ python3 scripts/gateway_setup.py switch \
 | Target 参数 | 自动配置内容 | 对 `~/.claude/` 个人订阅的影响 |
 | :--- | :--- | :--- |
 | `ccswitch` | 更新 `~/.cc-switch/settings.json`（`claudeConfigDir` 与 `enableClaudePluginIntegration`）、在 `cc-switch.db` 生成/更新「折扣通道 + 上游兜底」双卡片、同步写入隔离目录 `~/.claude-ccswitch/{settings.json,.claude.json}` | **零影响（代码硬拦截）** |
-| `vscode` | 自动定位 macOS / Linux 的 VS Code `settings.json`（或通过 `--vscode-settings` 指定 Cursor/Insiders），注入 `claudeCode.environmentVariables` → `CLAUDE_CONFIG_DIR` | **零影响** |
+| `vscode` | 自动定位 VS Code `settings.json`，注入 `CLAUDE_CONFIG_DIR`、L1 隔离 Wrapper（`claude-gateway-wrapper.sh`，防 `$HOME/.claude` 串读）、`disableLoginPrompt / hideOnboarding / window.restoreWindows`，并在 macOS 生成 `~/Applications/VS Code (Gateway).app`（注入 Extension Host 环境变量，连 `Recent sessions` 历史也彻底隔离） | **零影响** |
 | `opencode` | 更新 `~/.config/opencode/opencode.json`（自动补齐 `@ai-sdk/anthropic` 所需的 `/v1` 路径，同时注册折扣与上游模型列表） | **零影响** |
 | `codex` | 更新 `~/.codex/config.toml`（写入 `base_url`、`wire_api = "responses"`、`model` 及可选 `experimental_bearer_token`，不覆盖 `auth.json` 官方登录） | **零影响** |
 

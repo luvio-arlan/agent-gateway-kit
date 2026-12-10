@@ -118,7 +118,7 @@ python3 scripts/gateway_setup.py switch \
 | Target Flag | What It Configures | Personal `~/.claude/` Impact |
 | :--- | :--- | :--- |
 | `ccswitch` | `~/.cc-switch/settings.json` (`claudeConfigDir`, `enableClaudePluginIntegration`), paired Discount & Upstream cards in `cc-switch.db`, plus isolated `~/.claude-ccswitch/{settings.json,.claude.json}` | **None (hard-blocked)** |
-| `vscode` | `claudeCode.environmentVariables` (`CLAUDE_CONFIG_DIR`) in VS Code User `settings.json` (macOS & Linux auto-detected, or `--vscode-settings`) | **None** |
+| `vscode` | `claudeCode.environmentVariables` (`CLAUDE_CONFIG_DIR`), L1 `claudeCode.claudeProcessWrapper` (`claude-gateway-wrapper.sh`), `disableLoginPrompt` / `hideOnboarding` / `window.restoreWindows`, plus macOS `~/Applications/VS Code (Gateway).app` (`open --env CLAUDE_CONFIG_DIR=...` for full Extension Host *Recent sessions* isolation) | **None** |
 | `opencode` | `~/.config/opencode/opencode.json` (`@ai-sdk/anthropic` provider with `<anthropic>/v1` and paired Discount + Upstream models) | **None** |
 | `codex` | `~/.codex/config.toml` (`base_url`, `wire_api = "responses"`, `model`, optional `experimental_bearer_token` without overwriting `auth.json`) | **None** |
 
