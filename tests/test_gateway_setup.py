@@ -440,21 +440,50 @@ class TestT2SecurityAndNegativeControls(unittest.TestCase):
             self.assertIsNone(res_proj["https_proxy"])
             self.assertEqual(res_proj["argv"], ["--setting-sources=user,project,local", "--prompt", "hi there"])
 
-    def test_macos_vscode_launcher_bundle_syntax_and_env(self) -> None:
+    def test_vscode_shell_env_hook_isolates_only_vscode_and_creates_no_app_bundle(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             home = Path(tmp).resolve()
             iso_dir = home / ".claude-ccswitch"
-            ws_dir = home / "Vibe Coding"
-            app_dir = gs.install_macos_vscode_launcher(home, iso_dir, ws_dir)
-            launch_bin = app_dir / "Contents" / "MacOS" / "launch"
-            plist = app_dir / "Contents" / "Info.plist"
-            self.assertTrue(launch_bin.exists())
-            self.assertEqual(stat.S_IMODE(launch_bin.stat().st_mode), 0o755)
-            self.assertIn("<key>LSUIElement</key>", plist.read_text(encoding="utf-8"))
-            script_text = launch_bin.read_text(encoding="utf-8")
-            self.assertIn("open --env \"CLAUDE_CONFIG_DIR=${CLAUDE_CONFIG_DIR}\"", script_text)
-            self.assertIn(str(ws_dir), script_text)
-            subprocess.run(["sh", "-n", str(launch_bin)], check=True)
+            legacy_app = home / "Applications" / "VS Code (Gateway).app"
+            (legacy_app / "Contents" / "MacOS").mkdir(parents=True)
+            (legacy_app / "Contents" / "MacOS" / "launch").write_text("#!/bin/sh\n", encoding="utf-8")
+
+            updated = gs.install_vscode_shell_env_hook(home, iso_dir)
+            self.assertTrue(updated)
+            rc = home / ".zshrc"
+            self.assertTrue(rc.exists())
+            # Must never leave or create duplicate .app launcher icons in ~/Applications
+            self.assertFalse(legacy_app.exists())
+            self.assertEqual(list((home / "Applications").glob("*.app")), [])
+            # Idempotent re-run must not duplicate the managed block
+            gs.install_vscode_shell_env_hook(home, iso_dir)
+            content = rc.read_text(encoding="utf-8")
+            self.assertEqual(content.count(gs.VSCODE_SHELL_BLOCK_START), 1)
+            subprocess.run(["sh", "-n", str(rc)], check=True)
+
+            # Normal shell: CLAUDE_CONFIG_DIR must stay unset
+            p_normal = subprocess.run(
+                ["sh", "-c", f'. "{rc}" && printf "%s" "${{CLAUDE_CONFIG_DIR:-}}"'],
+                env={"PATH": os.environ.get("PATH", ""), "HOME": str(home)},
+                capture_output=True,
+                text=True,
+                check=True,
+            )
+            self.assertEqual(p_normal.stdout, "")
+
+            # VS Code shell env resolution: CLAUDE_CONFIG_DIR must resolve to isolated_dir
+            p_vsc = subprocess.run(
+                ["sh", "-c", f'. "{rc}" && printf "%s" "${{CLAUDE_CONFIG_DIR:-}}"'],
+                env={
+                    "PATH": os.environ.get("PATH", ""),
+                    "HOME": str(home),
+                    "VSCODE_RESOLVING_ENVIRONMENT": "1",
+                },
+                capture_output=True,
+                text=True,
+                check=True,
+            )
+            self.assertEqual(Path(p_vsc.stdout).resolve(), iso_dir.resolve())
 
     def test_repo_contains_no_private_paths_or_leaked_keys(self) -> None:
         import re
