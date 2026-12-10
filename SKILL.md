@@ -39,7 +39,12 @@ metadata:
    - For isolated terminal runs, prefix with `CLAUDE_CONFIG_DIR=~/.claude-ccswitch claude`.
 3. **Two-Tier Routing & 6-Role Mapping (Discount Pool vs. Upstream Fallback)**
    - Many gateways serve a discounted/internal model pool via a model prefix (e.g. `<discountPrefix><model>`) alongside direct upstream models on the **same Base URL and API Key**.
-   - Default 6-role preference (all 1M except Haiku): **Sonnet** → `claude-sonnet-5-5[1m]`, **Opus** → `claude-opus-5-5[1m]`, **Fable** → `gemini-4-neon[1m]` (with `upstreamOverrides.fable` fallback), **Haiku** → `gemini-4-hydrogen`, **Subagent & Default (`ANTHROPIC_MODEL`)** → `gemini-4-hydrogen[1m]`.
+   - Default 6-role preference (canonical display names; 1M enabled on all except Haiku):
+     - **Sonnet**: `Claude Sonnet 5.5` → `<prefix>claude-sonnet-5-5[1m]`
+     - **Opus**: `Claude Opus 5.5` → `<prefix>claude-opus-5-5[1m]`
+     - **Fable**: `Gemini 4 Neon` → `<prefix>gemini-4-neon[1m]` (upstream fallback via `upstreamOverrides.fable` → `Claude Opus 5.5`)
+     - **Haiku**: `Gemini 4 Hydrogen` → `<prefix>gemini-4-hydrogen` (no `[1m]`)
+     - **Subagent & Default (`ANTHROPIC_MODEL`)**: `<prefix>gemini-4-hydrogen[1m]`
    - Default to the discounted tier for everyday coding; drop `<discountPrefix>` to fail over to upstream immediately on `503 No available accounts`, rate spikes, or timeouts.
 
 ---

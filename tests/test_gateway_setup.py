@@ -99,24 +99,33 @@ class TestT0Primitives(unittest.TestCase):
         )
 
     def test_six_role_mapping_and_upstream_override(self) -> None:
+        self.assertEqual(gs.format_display_name("pool-claude-sonnet-5-5[1m]", "pool-"), "Claude Sonnet 5.5")
+        self.assertEqual(gs.format_display_name("claude-opus-5-5"), "Claude Opus 5.5")
+        self.assertEqual(gs.format_display_name("gemini-4-neon"), "Gemini 4 Neon")
+        self.assertEqual(gs.format_display_name("gemini-4-hydrogen"), "Gemini 4 Hydrogen")
+        self.assertEqual(gs.format_display_name("glm-5.4"), "GLM 5.4")
+        self.assertEqual(gs.format_display_name("gpt-6.2-sol"), "GPT 6.2 Sol")
+
         profile = gs.load_profile(REPO_ROOT / "gateway.example.json")
         disc = gs.build_claude_env(profile, "canary-key", "discount")
         self.assertEqual(disc["ANTHROPIC_DEFAULT_SONNET_MODEL"], "pool-claude-sonnet-5-5[1m]")
-        self.assertEqual(disc["ANTHROPIC_DEFAULT_SONNET_MODEL_NAME"], "pool-claude-sonnet-5-5")
+        self.assertEqual(disc["ANTHROPIC_DEFAULT_SONNET_MODEL_NAME"], "Claude Sonnet 5.5")
         self.assertEqual(disc["ANTHROPIC_DEFAULT_OPUS_MODEL"], "pool-claude-opus-5-5[1m]")
+        self.assertEqual(disc["ANTHROPIC_DEFAULT_OPUS_MODEL_NAME"], "Claude Opus 5.5")
         self.assertEqual(disc["ANTHROPIC_DEFAULT_FABLE_MODEL"], "pool-gemini-4-neon[1m]")
-        self.assertEqual(disc["ANTHROPIC_DEFAULT_FABLE_MODEL_NAME"], "pool-gemini-4-neon")
+        self.assertEqual(disc["ANTHROPIC_DEFAULT_FABLE_MODEL_NAME"], "Gemini 4 Neon")
         # Haiku explicitly has NO [1m] suffix
         self.assertEqual(disc["ANTHROPIC_DEFAULT_HAIKU_MODEL"], "pool-gemini-4-hydrogen")
-        self.assertEqual(disc["ANTHROPIC_DEFAULT_HAIKU_MODEL_NAME"], "pool-gemini-4-hydrogen")
+        self.assertEqual(disc["ANTHROPIC_DEFAULT_HAIKU_MODEL_NAME"], "Gemini 4 Hydrogen")
         self.assertEqual(disc["CLAUDE_CODE_SUBAGENT_MODEL"], "pool-gemini-4-hydrogen[1m]")
         self.assertEqual(disc["ANTHROPIC_MODEL"], "pool-gemini-4-hydrogen[1m]")
 
         up = gs.build_claude_env(profile, "canary-key", "upstream")
-        # Upstream override maps fable -> claude-opus-5-5[1m]
+        # Upstream override maps fable -> claude-opus-5-5[1m] with canonical display name
         self.assertEqual(up["ANTHROPIC_DEFAULT_FABLE_MODEL"], "claude-opus-5-5[1m]")
-        self.assertEqual(up["ANTHROPIC_DEFAULT_FABLE_MODEL_NAME"], "claude-opus-5-5")
+        self.assertEqual(up["ANTHROPIC_DEFAULT_FABLE_MODEL_NAME"], "Claude Opus 5.5")
         self.assertEqual(up["ANTHROPIC_DEFAULT_HAIKU_MODEL"], "gemini-4-hydrogen")
+        self.assertEqual(up["ANTHROPIC_DEFAULT_HAIKU_MODEL_NAME"], "Gemini 4 Hydrogen")
         self.assertEqual(up["ANTHROPIC_MODEL"], "gemini-4-hydrogen[1m]")
 
     def test_fake_ip_and_semver_and_jsonc(self) -> None:

@@ -24,6 +24,12 @@
   "upstreamOverrides": {
     "fable": "claude-opus-5-5"
   },
+  "displayNames": {
+    "sonnet": "Claude Sonnet 5.5",
+    "opus": "Claude Opus 5.5",
+    "fable": "Gemini 4 Neon",
+    "haiku": "Gemini 4 Hydrogen"
+  },
   "context1mRoles": [
     "sonnet",
     "opus",

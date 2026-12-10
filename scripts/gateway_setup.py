@@ -321,11 +321,52 @@ def resolve_api_key(
 # Config Builders & Target Appliers
 # ---------------------------------------------------------------------------
 
+UPPERCASE_MODEL_TOKENS = {"gpt", "glm", "qwen", "ai", "api"}
+
+
+def format_display_name(base_model: str, prefix: str = "") -> str:
+    """Convert raw model slug to clean Title-Case display name.
+
+    Examples:
+      pool-claude-sonnet-5-5[1m] -> Claude Sonnet 5.5
+      claude-opus-5-5            -> Claude Opus 5.5
+      gemini-4-neon              -> Gemini 4 Neon
+      gemini-4-hydrogen          -> Gemini 4 Hydrogen
+      glm-5.4                    -> GLM 5.4
+    """
+    raw = strip_context_suffix(base_model)
+    if prefix and raw.startswith(prefix):
+        raw = raw[len(prefix):]
+    tokens = [t for t in raw.split("-") if t]
+    merged: List[str] = []
+    i = 0
+    while i < len(tokens):
+        tok = tokens[i]
+        # Join consecutive pure-digit version segments (e.g. "5", "5" -> "5.5")
+        if tok.isdigit() and i + 1 < len(tokens) and tokens[i + 1].isdigit():
+            parts = [tok]
+            while i + 1 < len(tokens) and tokens[i + 1].isdigit():
+                i += 1
+                parts.append(tokens[i])
+            merged.append(".".join(parts))
+        else:
+            low = tok.lower()
+            if low in UPPERCASE_MODEL_TOKENS:
+                merged.append(low.upper())
+            elif re.match(r"^\d", tok):
+                merged.append(tok)
+            else:
+                merged.append(tok[:1].upper() + tok[1:])
+        i += 1
+    return " ".join(merged)
+
+
 def resolve_role_model(profile: Dict[str, Any], role: str, tier: str) -> Tuple[str, str]:
-    """Return (request_model_with_optional_1m, display_name_without_1m) for a role."""
+    """Return (request_model_with_optional_1m, canonical_display_name) for a role."""
     prefix = str(profile.get("discountPrefix") or "")
     models = profile["models"]
     overrides = profile.get("upstreamOverrides") or {}
+    display_overrides = profile.get("displayNames") or {}
     ctx_suffix = str(profile.get("contextSuffix") or "")
     roles_1m = {str(r).lower() for r in (profile.get("context1mRoles") or DEFAULT_CONTEXT_1M_ROLES)}
 
@@ -336,10 +377,15 @@ def resolve_role_model(profile: Dict[str, Any], role: str, tier: str) -> Tuple[s
         "default": models.get("subagent", models["sonnet"]),
     }
     base = str(models.get(role) or fallback_map.get(role, models["sonnet"]))
+    used_override = False
     if tier == "upstream" and isinstance(overrides, dict) and overrides.get(role):
         base = str(overrides[role])
+        used_override = True
 
-    display = format_model_id(base, prefix, tier, "")
+    if not used_override and isinstance(display_overrides, dict) and display_overrides.get(role):
+        display = str(display_overrides[role]).strip()
+    else:
+        display = format_display_name(base, prefix)
     suffix = ctx_suffix if role in roles_1m else ""
     request_model = format_model_id(base, prefix, tier, suffix)
     return request_model, display
@@ -618,15 +664,16 @@ def apply_opencode(
                 unique_base_models.append(base)
 
     for base in unique_base_models:
+        pretty = format_display_name(base, prefix)
         spec = {
-            "name": base,
+            "name": pretty,
             "limit": {"context": 1000000, "output": 128000},
             "modalities": {"input": ["text", "image", "pdf"], "output": ["text"]},
             "reasoning": True,
         }
         if prefix:
             disc_id = f"{prefix}{base}"
-            registered[disc_id] = {**spec, "name": disc_id}
+            registered[disc_id] = {**spec, "name": f"{pretty} ({profile.get('discountLabel', 'Discount')})"}
         registered[base] = spec
 
     providers[provider_id] = {
@@ -785,6 +832,12 @@ def cmd_init(args: argparse.Namespace) -> int:
         },
         "upstreamOverrides": {
             "fable": opus,
+        },
+        "displayNames": {
+            "sonnet": format_display_name(sonnet, discount_prefix),
+            "opus": format_display_name(opus, discount_prefix),
+            "fable": format_display_name(fable, discount_prefix),
+            "haiku": format_display_name(haiku, discount_prefix),
         },
         "context1mRoles": list(DEFAULT_CONTEXT_1M_ROLES),
         "contextSuffix": args.context_suffix,
