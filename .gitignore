@@ -1,0 +1,15 @@
+# Local profiles and secrets (NEVER commit)
+*.local.json
+.env
+.env.*
+gateway.json
+profiles/*.local.json
+
+# OS & Python artifacts
+.DS_Store
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+*.bak
+*.bak.*

@@ -1,0 +1,38 @@
+{
+  "providerName": "Company",
+  "providerId": "company",
+  "anthropicBaseUrl": "https://gateway.example.com/anthropic",
+  "openaiBaseUrl": "https://gateway.example.com/openai/v1",
+  "apiKeyEnv": "AGENT_GATEWAY_API_KEY",
+  "discountPrefix": "pool-",
+  "discountLabel": "Discount Pool",
+  "upstreamLabel": "Upstream Fallback",
+  "isolatedClaudeDir": "~/.claude-ccswitch",
+  "noProxyDomains": [
+    "gateway.example.com",
+    ".example.com"
+  ],
+  "models": {
+    "sonnet": "claude-sonnet-5-5",
+    "opus": "claude-opus-5-5",
+    "fable": "gemini-4-neon",
+    "haiku": "gemini-4-hydrogen",
+    "subagent": "gemini-4-hydrogen",
+    "default": "gemini-4-hydrogen",
+    "fast": "glm-5.4"
+  },
+  "upstreamOverrides": {
+    "fable": "claude-opus-5-5"
+  },
+  "context1mRoles": [
+    "sonnet",
+    "opus",
+    "fable",
+    "subagent",
+    "default"
+  ],
+  "contextSuffix": "[1m]",
+  "autoCompactWindow": 1000000,
+  "disableTelemetry": true,
+  "disableBalanceQuery": true
+}
